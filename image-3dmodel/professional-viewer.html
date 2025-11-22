@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional 3D Model Viewer - Enhanced Image2Model</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .viewer-container {
+            background: linear-gradient(45deg, #2d3748, #4a5568);
+        }
+        
+        .control-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .viewer-toolbar {
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+        }
+        
+        .measurement-overlay {
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+        }
+        
+        .canvas-3d {
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .btn-viewer {
+            transition: all 0.2s ease;
+        }
+        
+        .btn-viewer:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        
+        .btn-viewer.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .viewer-info {
+            background: linear-gradient(145deg, #ffffff, #f1f5f9);
+        }
+        
+        .measurement-line {
+            stroke: #ff6b6b;
+            stroke-width: 2;
+            fill: none;
+        }
+        
+        .cross-section-plane {
+            background: rgba(102, 126, 234, 0.3);
+            border: 2px solid #667eea;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 min-h-screen">
+    <!-- Navigation -->
+    <nav class="viewer-toolbar text-white p-4">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-4">
+                <h1 class="text-xl font-bold">
+                    <i class="fas fa-cube text-indigo-400 mr-2"></i>
+                    Professional 3D Viewer
+                </h1>
+                <div class="text-sm text-gray-300">
+                    <span id="model-name">No model loaded</span>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="fullscreen-btn" class="btn-viewer bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded text-sm">
+                    <i class="fas fa-expand mr-1"></i>
+                    Fullscreen
+                </button>
+                <button onclick="location.href='enhanced-index.html'" class="btn-viewer bg-indigo-600 hover:bg-indigo-700 px-3 py-2 rounded text-sm">
+                    <i class="fas fa-arrow-left mr-1"></i>
+                    Back to Generator
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Viewer Layout -->
+    <div class="flex h-screen pt-16">
+        <!-- Left Sidebar - Controls -->
+        <div class="w-80 bg-gray-800 text-white p-6 overflow-y-auto">
+            <!-- File Loading -->
+            <div class="mb-8">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i class="fas fa-folder-open mr-2 text-indigo-400"></i>
+                    File Operations
+                </h3>
+                <div class="space-y-3">
+                    <input type="file" id="file-input" accept=".stl,.obj,.glb,.gltf" class="hidden">
+                    <button id="load-file-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 py-2 px-4 rounded text-sm">
+                        <i class="fas fa-upload mr-2"></i>
+                        Load 3D Model
+                    </button>
+                    <button id="load-sample-btn" class="w-full bg-gray-700 hover:bg-gray-600 py-2 px-4 rounded text-sm">
+                        <i class="fas fa-cube mr-2"></i>
+                        Load Sample Model
+                    </button>
+                </div>
+            </div>
+
+            <!-- View Controls -->
+            <div class="mb-8">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i class="fas fa-eye mr-2 text-indigo-400"></i>
+                    View Controls
+                </h3>
+                <div class="grid grid-cols-2 gap-2 mb-4">
+                    <button id="view-front" class="btn-viewer bg-gray-700 hover:bg-gray-600 py-2 px-3 rounded text-xs">
+                        Front
+                    </button>
+                    <button id="view-back" class="btn-viewer bg-gray-700 hover:bg-gray-600 py-2 px-3 rounded text-xs">
+                        Back
+                    </button>
+                    <button id="view-left" class="btn-viewer bg-gray-700 hover:bg-gray-600 py-2 px-3 rounded text-xs">
+                        Left
+                    </button>
+                    <button id="view-right" class="btn-viewer bg-gray-700 hover:bg-gray-600 py-2 px-3 rounded text-xs">
+                        Right
+                    </button>
+                    <button id="view-top" class="btn-viewer bg-gray-700 hover:bg-gray-600 py-2 px-3 rounded text-xs">
+                        Top
+                    </button>
+                    <button id="view-bottom" class="btn-viewer bg-gray-700 hover:bg-gray-600 py-2 px-3 rounded text-xs">
+                        Bottom
+                    </button>
+                </div>
+                <button id="reset-view-btn" class="w-full bg-gray-700 hover:bg-gray-600 py-2 px-4 rounded text-sm mb-4">
+                    <i class="fas fa-home mr-2"></i>
+                    Reset View
+                </button>
+            </div>
+
+            <!-- Display Modes -->
+            <div class="mb-8">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i class="fas fa-palette mr-2 text-indigo-400"></i>
+                    Display Modes
+                </h3>
+                <div class="space-y-2">
+                    <button id="mode-solid" class="btn-viewer active w-full bg-gray-700 hover:bg-gray-600 py-2 px-4 rounded text-sm text-left">
+                        <i class="fas fa-square mr-2"></i>
+                        Solid
+                    </button>
+                    <button id="mode-wireframe" class="btn-viewer w-full bg-gray-700 hover:bg-gray-600 py-2 px-4 rounded text-sm text-left">
+                        <i class="fas fa-project-diagram mr-2"></i>
+                        Wireframe
+                    </button>
+                    <button id="mode-points" class="btn-viewer w-full bg-gray-700 hover:bg-gray-600 py-2 px-4 rounded text-sm text-left">
+                        <i class="fas fa-circle mr-2"></i>
+                        Points
+                    </button>
+                    <button id="mode-xray" class="btn-viewer w-full bg-gray-700 hover:bg-gray-600 py-2 px-4 rounded text-sm text-left">
+                        <i class="fas fa-search mr-2"></i>
+                        X-Ray
+                    </button>
+                </div>
+            </div>
+
+            <!-- Analysis Tools -->
+            <div class="mb-8">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i class="fas fa-ruler mr-2 text-indigo-400"></i>
+                    Analysis Tools
+                </h3>
+                <div class="space-y-3">
+                    <button id="measure-btn" class="btn-viewer w-full bg-gray-700 hover:bg-gray-600 py-2 px-4 rounded text-sm text-left">
+                        <i class="fas fa-ruler-combined mr-2"></i>
+                        Measurement Tool
+                    </button>
+                    <button id="section-btn" class="btn-viewer w-full bg-gray-700 hover:bg-gray-600 py-2 px-4 rounded text-sm text-left">
+                        <i class="fas fa-cut mr-2"></i>
+                        Cross Section
+                    </button>
+                    <button id="analysis-btn" class="btn-viewer w-full bg-gray-700 hover:bg-gray-600 py-2 px-4 rounded text-sm text-left">
+                        <i class="fas fa-chart-bar mr-2"></i>
+                        Model Analysis
+                    </button>
+                </div>
+            </div>
+
+            <!-- Grid & Axis -->
+            <div class="mb-8">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i class="fas fa-th mr-2 text-indigo-400"></i>
+                    Grid & Axis
+                </h3>
+                <div class="space-y-3">
+                    <label class="flex items-center">
+                        <input type="checkbox" id="show-grid" checked class="mr-2">
+                        <span class="text-sm">Show Grid</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="show-axis" checked class="mr-2">
+                        <span class="text-sm">Show Axis</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="show-bounding-box" class="mr-2">
+                        <span class="text-sm">Bounding Box</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Lighting Controls -->
+            <div class="mb-8">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i class="fas fa-lightbulb mr-2 text-indigo-400"></i>
+                    Lighting
+                </h3>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-sm mb-1">Ambient Light</label>
+                        <input type="range" id="ambient-light" min="0" max="1" step="0.1" value="0.4" class="w-full">
+                    </div>
+                    <div>
+                        <label class="block text-sm mb-1">Directional Light</label>
+                        <input type="range" id="directional-light" min="0" max="2" step="0.1" value="1.0" class="w-full">
+                    </div>
+                    <button id="auto-rotate-light" class="btn-viewer w-full bg-gray-700 hover:bg-gray-600 py-2 px-4 rounded text-sm">
+                        <i class="fas fa-sync-alt mr-2"></i>
+                        Auto Rotate Light
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Viewer Area -->
+        <div class="flex-1 relative">
+            <!-- 3D Canvas -->
+            <div id="viewer-container" class="viewer-container w-full h-full relative">
+                <canvas id="viewer-canvas" class="canvas-3d w-full h-full"></canvas>
+                
+                <!-- Loading Overlay -->
+                <div id="loading-overlay" class="absolute inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden">
+                    <div class="text-center text-white">
+                        <i class="fas fa-spinner fa-spin text-4xl mb-4"></i>
+                        <p class="text-lg">Loading 3D Model...</p>
+                    </div>
+                </div>
+
+                <!-- Measurement Overlay -->
+                <div id="measurement-overlay" class="measurement-overlay absolute inset-0 hidden">
+                    <div class="absolute top-4 left-4 bg-black bg-opacity-75 text-white p-4 rounded">
+                        <h4 class="font-semibold mb-2">Measurement Tool</h4>
+                        <p class="text-sm">Click two points to measure distance</p>
+                        <div id="measurement-result" class="mt-2 text-indigo-400 font-semibold"></div>
+                        <button id="clear-measurement" class="mt-2 bg-red-600 hover:bg-red-700 px-2 py-1 rounded text-xs">
+                            Clear
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cross Section Overlay -->
+                <div id="section-overlay" class="measurement-overlay absolute inset-0 hidden">
+                    <div class="absolute top-4 left-4 bg-black bg-opacity-75 text-white p-4 rounded">
+                        <h4 class="font-semibold mb-2">Cross Section</h4>
+                        <div class="space-y-2">
+                            <label class="block text-sm">
+                                <input type="radio" name="section-plane" value="x" class="mr-2" checked>
+                                X-Plane
+                            </label>
+                            <label class="block text-sm">
+                                <input type="radio" name="section-plane" value="y" class="mr-2">
+                                Y-Plane
+                            </label>
+                            <label class="block text-sm">
+                                <input type="radio" name="section-plane" value="z" class="mr-2">
+                                Z-Plane
+                            </label>
+                        </div>
+                        <div class="mt-3">
+                            <label class="block text-sm mb-1">Position: <span id="section-position-value">0.0</span></label>
+                            <input type="range" id="section-position" min="-1" max="1" step="0.01" value="0" class="w-full">
+                        </div>
+                        <button id="close-section" class="mt-2 bg-red-600 hover:bg-red-700 px-2 py-1 rounded text-xs">
+                            Close
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Info Bar -->
+            <div class="viewer-info absolute bottom-0 left-0 right-0 p-4">
+                <div class="flex justify-between items-center text-sm">
+                    <div class="flex space-x-6">
+                        <div>
+                            <span class="text-gray-600">Vertices:</span>
+                            <span id="info-vertices" class="font-semibold text-indigo-600">0</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-600">Faces:</span>
+                            <span id="info-faces" class="font-semibold text-indigo-600">0</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-600">Size:</span>
+                            <span id="info-size" class="font-semibold text-indigo-600">0.0 x 0.0 x 0.0</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-600">Volume:</span>
+                            <span id="info-volume" class="font-semibold text-indigo-600">0.0 cm³</span>
+                        </div>
+                    </div>
+                    <div class="flex space-x-4">
+                        <div>
+                            <span class="text-gray-600">FPS:</span>
+                            <span id="info-fps" class="font-semibold text-green-600">60</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-600">Mode:</span>
+                            <span id="info-mode" class="font-semibold text-blue-600">Solid</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analysis Modal -->
+    <div id="analysis-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white rounded-xl shadow-2xl p-8 max-w-2xl w-full mx-4">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-900">Model Analysis</h3>
+                <button id="close-analysis" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-6">
+                <div class="space-y-4">
+                    <h4 class="text-lg font-semibold text-gray-800">Geometry</h4>
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Vertices:</span>
+                            <span id="analysis-vertices" class="font-semibold">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Faces:</span>
+                            <span id="analysis-faces" class="font-semibold">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Edges:</span>
+                            <span id="analysis-edges" class="font-semibold">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Triangles:</span>
+                            <span id="analysis-triangles" class="font-semibold">0</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="space-y-4">
+                    <h4 class="text-lg font-semibold text-gray-800">Dimensions</h4>
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Width (X):</span>
+                            <span id="analysis-width" class="font-semibold">0.0 mm</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Height (Y):</span>
+                            <span id="analysis-height" class="font-semibold">0.0 mm</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Depth (Z):</span>
+                            <span id="analysis-depth" class="font-semibold">0.0 mm</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Volume:</span>
+                            <span id="analysis-volume" class="font-semibold">0.0 cm³</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Surface Area:</span>
+                            <span id="analysis-surface" class="font-semibold">0.0 cm²</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-6 p-4 bg-gray-50 rounded-lg">
+                <h4 class="text-lg font-semibold text-gray-800 mb-2">Quality Assessment</h4>
+                <div id="quality-report" class="text-sm text-gray-600">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-check-circle text-green-500 mr-2"></i>
+                        <span>Model geometry appears valid</span>
+                    </div>
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-info-circle text-blue-500 mr-2"></i>
+                        <span>Ready for 3D printing</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Keyboard Shortcuts Help -->
+    <div class="absolute top-4 right-4 bg-black bg-opacity-75 text-white p-3 rounded text-xs hidden" id="shortcuts-help">
+        <h4 class="font-semibold mb-2">Keyboard Shortcuts</h4>
+        <div class="space-y-1">
+            <div><span class="text-indigo-400">1-6:</span> Preset views</div>
+            <div><span class="text-indigo-400">W:</span> Wireframe mode</div>
+            <div><span class="text-indigo-400">S:</span> Solid mode</div>
+            <div><span class="text-indigo-400">M:</span> Measurement tool</div>
+            <div><span class="text-indigo-400">C:</span> Cross section</div>
+            <div><span class="text-indigo-400">R:</span> Reset view</div>
+            <div><span class="text-indigo-400">Space:</span> Auto rotate</div>
+        </div>
+    </div>
+
+    <!-- Help Button -->
+    <button id="help-btn" class="absolute bottom-20 right-4 bg-indigo-600 hover:bg-indigo-700 text-white p-2 rounded-full">
+        <i class="fas fa-question"></i>
+    </button>
+
+    <script src="professional-viewer.js"></script>
+</body>
+</html>

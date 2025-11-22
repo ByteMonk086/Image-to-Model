@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image2Model - AI Powered 3D Model Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .upload-zone {
+            border: 2px dashed #cbd5e1;
+            transition: all 0.3s ease;
+        }
+        
+        .upload-zone.dragover {
+            border-color: #667eea;
+            background-color: rgba(102, 126, 234, 0.1);
+        }
+        
+        .model-viewer {
+            background: linear-gradient(45deg, #f8fafc, #e2e8f0);
+        }
+        
+        .processing-overlay {
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+        }
+        
+        .progress-bar {
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            animation: shimmer 2s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { background-position: -200px 0; }
+            100% { background-position: 200px 0; }
+        }
+        
+        .feature-card {
+            transition: all 0.3s ease;
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+        }
+        
+        .canvas-3d {
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <h1 class="text-2xl font-bold text-gray-900">
+                            <i class="fas fa-cube text-indigo-600 mr-2"></i>
+                            Image2Model
+                        </h1>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <a href="#" class="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium">
+                        Features
+                    </a>
+                    <a href="#" class="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium">
+                        About
+                    </a>
+                    <a href="#" class="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium">
+                        Contact
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <div class="gradient-bg py-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <h1 class="text-5xl font-extrabold text-white mb-6">
+                    Transform Images into 3D Models
+                </h1>
+                <p class="text-xl text-indigo-100 mb-8 max-w-3xl mx-auto">
+                    Powered by advanced AI technology, convert any 2D image into stunning 3D models 
+                    with realistic depth and textures. Download as STL files for 3D printing or further editing.
+                </p>
+                <div class="flex justify-center space-x-4">
+                    <button onclick="scrollToUpload()" class="btn-primary text-white px-8 py-3 rounded-lg font-semibold">
+                        <i class="fas fa-upload mr-2"></i>
+                        Start Creating
+                    </button>
+                    <button onclick="showDemo()" class="glass-effect text-white px-8 py-3 rounded-lg font-semibold">
+                        <i class="fas fa-play mr-2"></i>
+                        Watch Demo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <!-- Upload Section -->
+        <div id="upload-section" class="mb-16">
+            <div class="text-center mb-8">
+                <h2 class="text-3xl font-bold text-gray-900 mb-4">Upload Your Image</h2>
+                <p class="text-gray-600">Drag and drop or click to select an image for 3D conversion</p>
+            </div>
+            
+            <div class="max-w-2xl mx-auto">
+                <div id="upload-zone" class="upload-zone rounded-xl p-12 text-center cursor-pointer">
+                    <div class="mb-4">
+                        <i class="fas fa-cloud-upload-alt text-6xl text-gray-400 mb-4"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold text-gray-700 mb-2">Drop your image here</h3>
+                    <p class="text-gray-500 mb-4">or click to browse files</p>
+                    <p class="text-sm text-gray-400">Supports JPG, PNG, WebP up to 10MB</p>
+                    <input type="file" id="image-input" accept="image/*" class="hidden">
+                </div>
+                
+                <!-- Image Preview -->
+                <div id="image-preview" class="mt-6 hidden">
+                    <div class="bg-white rounded-lg shadow-lg p-6">
+                        <h3 class="text-lg font-semibold mb-4">Original Image</h3>
+                        <img id="preview-img" class="w-full max-h-64 object-contain rounded-lg" alt="Preview">
+                        <div class="mt-4 flex justify-center space-x-4">
+                            <button id="generate-btn" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold">
+                                <i class="fas fa-magic mr-2"></i>
+                                Generate 3D Model
+                            </button>
+                            <button id="clear-btn" class="bg-gray-500 text-white px-6 py-2 rounded-lg font-semibold hover:bg-gray-600">
+                                <i class="fas fa-times mr-2"></i>
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3D Model Viewer Section -->
+        <div id="model-section" class="mb-16 hidden">
+            <div class="text-center mb-8">
+                <h2 class="text-3xl font-bold text-gray-900 mb-4">Your 3D Model</h2>
+                <p class="text-gray-600">Interactive 3D preview with download options</p>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- 3D Viewer -->
+                <div class="lg:col-span-2">
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold text-gray-800">3D Preview</h3>
+                            <div class="flex space-x-2">
+                                <button id="reset-view" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded text-sm">
+                                    <i class="fas fa-home mr-1"></i>Reset View
+                                </button>
+                                <button id="fullscreen" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded text-sm">
+                                    <i class="fas fa-expand mr-1"></i>Fullscreen
+                                </button>
+                            </div>
+                        </div>
+                        <div class="model-viewer rounded-lg overflow-hidden">
+                            <canvas id="canvas-3d" class="canvas-3d w-full h-96"></canvas>
+                        </div>
+                        <div class="mt-4 text-sm text-gray-600">
+                            <p><i class="fas fa-info-circle mr-1"></i>Use mouse to rotate, scroll to zoom</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Controls and Downloads -->
+                <div class="space-y-6">
+                    <!-- Model Settings -->
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4">Model Settings</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Depth Intensity</label>
+                                <input type="range" id="depth-slider" min="0.1" max="2" step="0.1" value="1" class="w-full">
+                                <div class="text-xs text-gray-500 mt-1">Adjust the depth effect strength</div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Smoothness</label>
+                                <input type="range" id="smooth-slider" min="0" max="1" step="0.1" value="0.5" class="w-full">
+                                <div class="text-xs text-gray-500 mt-1">Control surface smoothness</div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Detail Level</label>
+                                <select id="detail-select" class="w-full border border-gray-300 rounded-lg px-3 py-2">
+                                    <option value="low">Low (Fast)</option>
+                                    <option value="medium" selected>Medium (Balanced)</option>
+                                    <option value="high">High (Detailed)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Download Options -->
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4">Download Options</h3>
+                        <div class="space-y-3">
+                            <button id="download-stl" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg">
+                                <i class="fas fa-download mr-2"></i>
+                                Download STL File
+                            </button>
+                            <button id="download-obj" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-4 rounded-lg">
+                                <i class="fas fa-download mr-2"></i>
+                                Download OBJ File
+                            </button>
+                            <button id="download-glb" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3 px-4 rounded-lg">
+                                <i class="fas fa-download mr-2"></i>
+                                Download GLB File
+                            </button>
+                        </div>
+                        <div class="mt-4 text-xs text-gray-500">
+                            <p><i class="fas fa-info-circle mr-1"></i>STL format is ideal for 3D printing</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Model Info -->
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4">Model Information</h3>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Vertices:</span>
+                                <span id="vertex-count" class="font-medium">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Faces:</span>
+                                <span id="face-count" class="font-medium">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">File Size:</span>
+                                <span id="file-size" class="font-medium">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Dimensions:</span>
+                                <span id="dimensions" class="font-medium">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Processing Overlay -->
+        <div id="processing-overlay" class="processing-overlay fixed inset-0 z-50 hidden flex items-center justify-center">
+            <div class="bg-white rounded-xl shadow-2xl p-8 max-w-md w-full mx-4">
+                <div class="text-center">
+                    <div class="mb-4">
+                        <div class="inline-flex items-center justify-center w-16 h-16 bg-indigo-100 rounded-full mb-4">
+                            <i class="fas fa-cog fa-spin text-2xl text-indigo-600"></i>
+                        </div>
+                    </div>
+                    <h3 class="text-xl font-semibold text-gray-900 mb-2">Generating 3D Model</h3>
+                    <p class="text-gray-600 mb-6">Please wait while our AI processes your image...</p>
+                    
+                    <div class="w-full bg-gray-200 rounded-full h-2 mb-4">
+                        <div id="progress-bar" class="progress-bar h-2 rounded-full" style="width: 0%"></div>
+                    </div>
+                    
+                    <div id="processing-step" class="text-sm text-gray-500">Analyzing image...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Features Section -->
+        <div class="mb-16">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-4">Why Choose Image2Model?</h2>
+                <p class="text-gray-600 max-w-2xl mx-auto">
+                    Our advanced AI technology makes 3D model creation accessible to everyone
+                </p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                <div class="feature-card bg-white rounded-xl shadow-lg p-6 text-center">
+                    <div class="inline-flex items-center justify-center w-12 h-12 bg-blue-100 rounded-lg mb-4">
+                        <i class="fas fa-bolt text-blue-600 text-xl"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-900 mb-2">Instant Results</h3>
+                    <p class="text-gray-600 text-sm">Generate 3D models in seconds, not hours or days</p>
+                </div>
+                
+                <div class="feature-card bg-white rounded-xl shadow-lg p-6 text-center">
+                    <div class="inline-flex items-center justify-center w-12 h-12 bg-green-100 rounded-lg mb-4">
+                        <i class="fas fa-cube text-green-600 text-xl"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-900 mb-2">High Quality</h3>
+                    <p class="text-gray-600 text-sm">Professional-grade 3D models with detailed geometry</p>
+                </div>
+                
+                <div class="feature-card bg-white rounded-xl shadow-lg p-6 text-center">
+                    <div class="inline-flex items-center justify-center w-12 h-12 bg-purple-100 rounded-lg mb-4">
+                        <i class="fas fa-download text-purple-600 text-xl"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-900 mb-2">Multiple Formats</h3>
+                    <p class="text-gray-600 text-sm">Export in STL, OBJ, GLB formats for any use case</p>
+                </div>
+                
+                <div class="feature-card bg-white rounded-xl shadow-lg p-6 text-center">
+                    <div class="inline-flex items-center justify-center w-12 h-12 bg-red-100 rounded-lg mb-4">
+                        <i class="fas fa-user-friends text-red-600 text-xl"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-900 mb-2">Easy to Use</h3>
+                    <p class="text-gray-600 text-sm">No 3D modeling experience required - just upload and go</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- How It Works -->
+        <div class="mb-16">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 mb-4">How It Works</h2>
+                <p class="text-gray-600">Simple three-step process to create your 3D model</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="text-center">
+                    <div class="inline-flex items-center justify-center w-16 h-16 bg-indigo-100 rounded-full mb-4">
+                        <span class="text-2xl font-bold text-indigo-600">1</span>
+                    </div>
+                    <h3 class="text-xl font-semibold text-gray-900 mb-2">Upload Image</h3>
+                    <p class="text-gray-600">Drag and drop your image or click to browse files</p>
+                </div>
+                
+                <div class="text-center">
+                    <div class="inline-flex items-center justify-center w-16 h-16 bg-indigo-100 rounded-full mb-4">
+                        <span class="text-2xl font-bold text-indigo-600">2</span>
+                    </div>
+                    <h3 class="text-xl font-semibold text-gray-900 mb-2">AI Processing</h3>
+                    <p class="text-gray-600">Our AI analyzes the image and generates a 3D model</p>
+                </div>
+                
+                <div class="text-center">
+                    <div class="inline-flex items-center justify-center w-16 h-16 bg-indigo-100 rounded-full mb-4">
+                        <span class="text-2xl font-bold text-indigo-600">3</span>
+                    </div>
+                    <h3 class="text-xl font-semibold text-gray-900 mb-2">Download</h3>
+                    <p class="text-gray-600">Preview your model and download in your preferred format</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <h3 class="text-2xl font-bold mb-4">
+                    <i class="fas fa-cube text-indigo-400 mr-2"></i>
+                    Image2Model
+                </h3>
+                <p class="text-gray-400 mb-6">Transforming 2D images into 3D reality</p>
+                <div class="flex justify-center space-x-6">
+                    <a href="#" class="text-gray-400 hover:text-white">
+                        <i class="fab fa-twitter"></i>
+                    </a>
+                    <a href="#" class="text-gray-400 hover:text-white">
+                        <i class="fab fa-facebook"></i>
+                    </a>
+                    <a href="#" class="text-gray-400 hover:text-white">
+                        <i class="fab fa-linkedin"></i>
+                    </a>
+                    <a href="#" class="text-gray-400 hover:text-white">
+                        <i class="fab fa-github"></i>
+                    </a>
+                </div>
+                <div class="mt-8 pt-8 border-t border-gray-800">
+                    <p class="text-gray-400 text-sm">
+                        © 2025 Image2Model. All rights reserved. ©Khushi.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="main.js"></script>
+</body>
+</html>
